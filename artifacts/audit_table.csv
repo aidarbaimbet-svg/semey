@@ -1,0 +1,12 @@
+Finding,Result,Conclusion
+Size,"2,830,743 rows x 78 features, 8 files",Large; float32 needed (~1 GB)
+Column names,65 of 79 names per file (same in all 8 files) have leading spaces,Strip names when loading
+Broken label encoding,"3 labels, 2,180 rows",Repair 'Web Attack ? ...' labels
+Exact duplicate rows,"331,200 (11.70%)",Random split would put copies in train and test -> remove BEFORE splitting
+Conflicting duplicates,"719 vectors / 7,144 rows","Same features, different labels: label noise, cannot be learned"
+NaN values,"1,358 cells in 1 columns",Impute with train statistics only
+Infinity values,"4,376 cells in 2 columns","Treat as missing, then impute with train median"
+Negative values (impossible),"2,446,321 cells in 13 columns","Mostly Init_Win_bytes_* = -1 (sentinel: no window seen), rest are CICFlowMeter errors -> clip at 0 and add flag column"
+Constant columns,"8: ['Bwd PSH Flags', 'Bwd URG Flags', 'Fwd Avg Bytes/Bulk', 'Fwd Avg Packets/Bulk', 'Fwd Avg Bulk Rate', 'Bwd Avg Bytes/Bulk', 'Bwd Avg Packets/Bulk', 'Bwd Avg Bulk Rate']",Carry no information; drop (fit on train)
+Identical columns,"14: {'Subflow Fwd Packets': 'Total Fwd Packets', 'Subflow Bwd Packets': 'Total Backward Packets', 'Avg Fwd Segment Size': 'Fwd Packet Length Mean', 'Avg Bwd Segment Size': 'Bwd Packet Length Mean', 'SYN Flag Count': 'Fwd PSH Flags', 'Bwd URG Flags': 'Bwd PSH Flags', 'Fwd Avg Bytes/Bulk': 'Bwd PSH Flags', 'Fwd Avg Packets/Bulk': 'Bwd PSH Flags', 'Fwd Avg Bulk Rate': 'Bwd PSH Flags', 'Bwd Avg Bytes/Bulk': 'Bwd PSH Flags', 'Bwd Avg Packets/Bulk': 'Bwd PSH Flags', 'Bwd Avg Bulk Rate': 'Bwd PSH Flags', 'CWE Flag Count': 'Fwd URG Flags', 'Fwd Header Length.1': 'Fwd Header Length'}",Drop copies BEFORE deduplication
+Destination Port,present as a feature,Attack<->port shortcut; decide in Task 2

@@ -1,0 +1,17 @@
+# dataset and big generated files must NOT be in the repo (assignment rule)
+data/*
+!data/.gitkeep
+# artifacts: commit only the small reproducibility files, rebuild the rest with 02_cleaning_splits.ipynb
+artifacts/*
+!artifacts/split_manifest.csv.gz
+!artifacts/audit_table.csv
+!artifacts/audit_per_day_label.csv
+!artifacts/preprocess_meta.json
+*.npz
+*.pt
+*.joblib
+*.zip
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+.DS_Store

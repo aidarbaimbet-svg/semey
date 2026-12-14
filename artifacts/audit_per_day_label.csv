@@ -1,0 +1,24 @@
+view,group,rows,conflict_rows,nan_inf_rows,negative_rows,conflict_%,nan_inf_%,negative_%
+per_day,Wed,692703,5368,1297,336224,0.77,0.19,48.54
+per_day,Mon,529918,33,437,299597,0.01,0.08,56.54
+per_day,Tue,445909,33,264,257104,0.01,0.06,57.66
+per_day,Thu PM,288602,620,207,164703,0.21,0.07,57.07
+per_day,Fri PM PortScan,286467,1060,371,77116,0.37,0.13,26.92
+per_day,Fri PM DDoS,225745,11,34,88407,0.0,0.02,39.16
+per_day,Fri AM,191033,10,122,118643,0.01,0.06,62.11
+per_day,Thu AM,170366,9,135,102633,0.01,0.08,60.24
+per_label,BENIGN,2273097,766,1777,1321662,0.03,0.08,58.14
+per_label,DoS Hulk,231073,5317,949,67219,2.3,0.41,29.09
+per_label,PortScan,158930,1053,126,64,0.66,0.08,0.04
+per_label,DDoS,128027,6,2,46547,0.0,0.0,36.36
+per_label,DoS GoldenEye,10293,0,0,2584,0.0,0.0,25.1
+per_label,FTP-Patator,7938,0,3,1498,0.0,0.04,18.87
+per_label,SSH-Patator,5897,0,0,14,0.0,0.0,0.24
+per_label,DoS slowloris,5796,2,0,1642,0.03,0.0,28.33
+per_label,DoS Slowhttptest,5499,0,0,3172,0.0,0.0,57.68
+per_label,Bot,1966,0,10,0,0.0,0.51,0.0
+per_label,Web Attack - Brute Force,1507,0,0,0,0.0,0.0,0.0
+per_label,Web Attack - XSS,652,0,0,17,0.0,0.0,2.61
+per_label,Infiltration,36,0,0,4,0.0,0.0,11.11
+per_label,Web Attack - SQL Injection,21,0,0,0,0.0,0.0,0.0
+per_label,Heartbleed,11,0,0,4,0.0,0.0,36.36

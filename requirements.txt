@@ -1,0 +1,12 @@
+# versions of the Part A reference run (run `pip freeze` on your own machine and update before submission)
+numpy==2.5.3
+pandas==3.0.5
+scikit-learn==1.9.1
+matplotlib==3.11.2
+joblib==1.6.0
+jupyter
+nbformat
+nbconvert
+ipykernel
+# Participant C (04_mlp, 06_leakage) additionally needs:
+torch
