@@ -7,4 +7,8 @@ Part A (Participant A) of the report:
 - `partA_preview_standin_layout.pdf`: layout preview built with a stand-in class, NOT the IEEE template. Page counts here do not apply.
 
 Before submission: re-take the screenshots on your own machine if your run differs (numbers must match the report), keep the report to 4-6 pages without references and appendices, and fill in Appendix B.
-Other parts will add their sections and screenshots (A10... for Tasks 3-6) here.
+Part B (Participant B), Tasks 3 and 5:
+- `partB_sections.tex`: subsection **Classical baselines** (paste into Method), sections **Results** and **Discussion and Limitations**, and the Appendix A figures for Tasks 3 and 5. Figures are referenced with `\label`/`\ref`, so the appendix numbering follows wherever the team places them (Task 4 screenshots of Part C belong between Task 3 and Task 5).
+- `partB_preview.tex`: wrapper that compiles the Part B sections alone.
+- `figures/task5_confusion_matrix.png`, `figures/task5_recall_per_label.png` (main text), `figures/task3_hyperparameter_search.png`, `figures/task3_hgb_l2_stability.png` (optional), `A10...A14_*.png` (Appendix A screenshots of notebooks 03 and 05).
+- `tables/`: CSV tables written by notebooks 03 and 05; every number in `partB_sections.tex` comes from them.

@@ -1,0 +1,169 @@
+% ============================================================
+% Part B of the DLC Assignment 1 report (Participant B): Tasks 3 and 5
+%   1) subsection "Classical baselines"  -> paste into the Method section, after the MLP subsection of Part C
+%   2) section "Results"                  -> Task 5
+%   3) section "Discussion and limitations"
+%   4) Appendix A figures for Tasks 3 and 5 (labels fig:A_t3_*, fig:A_t5_*; numbering follows the team appendix)
+% Needs: graphicx, booktabs, array. Cites sharafaldin2018, engelen2021, arp2022 (partA_refs.tex).
+% Every number below is printed by 03_baselines.ipynb or 05_evaluation.ipynb
+% (tables also saved in report/tables/task3_*.csv and task5_*.csv).
+% ============================================================
+
+% ------------------------------------------------------------
+% 1) METHOD: classical baselines (Task 3)
+% ------------------------------------------------------------
+\subsection{Classical baselines}
+\label{sec:baselines}
+To decide whether an MLP is justified we train two classical models on exactly the same splits and the same fitted preprocessing as the MLP (the 74 features of Sec.~\ref{sec:method}): a logistic regression (LogReg) with \texttt{class\_weight="balanced"}, which weights each class inversely to its frequency, and a gradient-boosted tree ensemble, scikit-learn's \texttt{HistGradientBoostingClassifier} (HGB). Hyperparameters are chosen only on the validation set, by validation PR-AUC (average precision). To save time the search is run on a stratified subsample of 200,000 training rows (attack share unchanged, 15.287\,\%); the validation set is used in full, and the final models are retrained on the \emph{full} training set of 1,539,412 rows.
+
+Table~\ref{tab:search} lists every value tried (Fig.~\ref{fig:A_t3_lr} and Fig.~\ref{fig:A_t3_hgb}). For LogReg we searched the inverse regularisation strength $C\in\{10^{-3},\ldots,10^{3}\}$; validation PR-AUC rises up to $C=100$ (0.97747) and then flattens, so the model is effectively unregularised. For HGB we searched the learning rate $\times$ the number of leaves per tree with 200 trees and the built-in early stopping switched off, so that no part of the training data is held out and every choice is made by our validation set. All nine configurations reach 0.99966--0.99988; the best is learning rate 0.05 with 63 leaves. HGB is not class-weighted: PR-AUC depends only on the ranking of the scores and the decision threshold is chosen afterwards on validation (Sec.~\ref{sec:results}).
+
+One decision was forced by the data. With the scikit-learn default \texttt{l2\_regularization}$=0$, boosting \emph{diverged} on the full training set: as trees were added, the scores saturated at probability 0 or 1 and validation PR-AUC fell from 0.99965 after 30 trees to 0.945 after 170 trees (learning rate 0.1, 63 leaves). The cause is that the value of a leaf is $-G/(H+\lambda)$; in an almost pure leaf the hessian $H$ is close to zero, so with $\lambda=0$ the step explodes. With $\lambda=1$ the same configuration reaches 0.99993 and stays there until the last tree (notebook 03, Sec.~4b). We therefore fix $\lambda=1$ for every configuration. Retrained on the full training set, the final models reach a validation PR-AUC of 0.97737 (LogReg) and 0.99992 (HGB).
+
+\begin{table}[t]
+\caption{Validation PR-AUC of every hyperparameter value tried (tuning subsample of 200,000 training rows). Best values in bold.}
+\label{tab:search}
+\centering\small
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\multicolumn{8}{@{}l}{\textbf{LogReg}, \texttt{class\_weight=balanced}} \\
+$C$ & $10^{-3}$ & $10^{-2}$ & $10^{-1}$ & 1 & 10 & \textbf{100} & 1000 \\
+PR-AUC & .95977 & .96901 & .97473 & .97658 & .97730 & \textbf{.97747} & .97725 \\
+\midrule
+\multicolumn{8}{@{}l}{\textbf{HGB}, 200 trees, $\lambda=1$; rows: learning rate, columns: leaves} \\
+ & \multicolumn{2}{c}{15} & \multicolumn{2}{c}{31} & \multicolumn{3}{c}{63} \\
+0.05 & \multicolumn{2}{c}{.99966} & \multicolumn{2}{c}{.99986} & \multicolumn{3}{c}{\textbf{.99988}} \\
+0.1  & \multicolumn{2}{c}{.99987} & \multicolumn{2}{c}{.99988} & \multicolumn{3}{c}{.99988} \\
+0.2  & \multicolumn{2}{c}{.99987} & \multicolumn{2}{c}{.99988} & \multicolumn{3}{c}{.99986} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{What does each baseline tell us that the MLP results alone cannot?} LogReg shows how far a linear decision boundary on the same features gets. It misses entire families (Sec.~\ref{sec:results}), so the problem is not linearly separable and the non-linearity of the MLP is needed. HGB answers the opposite question: whether a neural network is needed at all. A strong non-neural model trained in under a minute is the reference the MLP has to beat; without it a PR-AUC of 0.9996 would look excellent although it is not the best achievable on these features. \textbf{Why do tree models work well on flow features?} The features are heterogeneous counts, durations, rates, flags and window sizes with heavy tails and very different scales. Trees split on thresholds, so they need no scaling, are unaffected by monotone transforms such as log1p, and directly express rule-like attack signatures (``initial window $=29{,}200$ and no backward payload''). Interactions between features are captured by the tree depth without any feature engineering.
+
+% ------------------------------------------------------------
+% 2) RESULTS (Task 5)
+% ------------------------------------------------------------
+\section{Results}
+\label{sec:results}
+
+\subsection{Protocol}
+Each model gets one decision threshold, chosen on the validation set with a fixed rule: the threshold that maximises F1. It is applied unchanged to the test set. The test set is read and scored in a single notebook cell (Fig.~\ref{fig:A_t5_test}); every later analysis reuses those scores and nothing is tuned after it. The MLP is evaluated with all three seeds; for the confusion matrix and the per-label analysis we use seed 44, the seed with the highest \emph{validation} PR-AUC. As a consistency check, the seed-42 MLP gives the same test numbers as in the leakage experiment of Part C (PR-AUC 0.99960, recall 0.99244, FPR 0.085\,\%).
+
+\subsection{Comparison of all models}
+Table~\ref{tab:test} gives the test metrics. HGB is best on every metric: PR-AUC 0.99994, F1 0.99715, with 132 missed attacks and 156 false alarms out of 329,874 test flows. The MLP is close (PR-AUC $0.99961\pm0.00002$, F1 $0.99407\pm0.00019$ over three seeds) but misses about three times as many attacks (387 on average). The seed-to-seed standard deviation of the MLP's PR-AUC is more than ten times smaller than its gap to HGB (0.00033), so the ranking is not a seed effect. LogReg is far behind (PR-AUC 0.97589, F1 0.93584) and raises 3,448 false alarms.
+
+\begin{table*}[t]
+\caption{Test-set results (329,874 flows, 50,427 attacks). Threshold = maximum F1 on validation. False alarms per day are for a SOC that sees $10^6$ flows per day, assuming all are benign (upper bound). Training time: LogReg and HGB on an AMD Ryzen~7 4800H (8 cores), MLP per seed on Participant C's machine (Linux, 2 CPU threads), so training times are indicative only. Inference: median of 20 runs on 10,000 flows, all models on the Ryzen machine, CPU only.}
+\label{tab:test}
+\centering\small
+\begin{tabular}{@{}lccccccccrr@{}}
+\toprule
+Model & PR-AUC & F1 & Precision & Recall & FPR (\%) & ROC-AUC & Accuracy & Missed / false alarms & Train (min) & Infer. (ms / $10^4$) \\
+\midrule
+LogReg & 0.97589 & 0.93584 & 0.93216 & 0.93956 & 1.2339 & 0.99573 & 0.98031 & 3,048 / 3,448 & 1.41 & 1.5 \\
+HGB & \textbf{0.99994} & \textbf{0.99715} & \textbf{0.99691} & \textbf{0.99738} & \textbf{0.0558} & \textbf{0.99999} & \textbf{0.99913} & \textbf{132 / 156} & \textbf{0.82} & 25.4 \\
+MLP (mean $\pm$ std, 3 seeds) & 0.99961 & 0.99407 & 0.99583 & 0.99232 & 0.0750 & 0.99992 & 0.99819 & 387 / 210 & 7.04 & 29.8 \\
+ & $\pm$0.00002 & $\pm$0.00019 & $\pm$0.00054 & $\pm$0.00029 & $\pm$0.0099 & $\pm$0.00000 & $\pm$0.00006 & $\pm$15 / $\pm$28 & $\pm$0.15 & $\pm$0.05 \\
+\midrule
+False alarms per day & \multicolumn{10}{l}{LogReg 12,339 \quad HGB 558 \quad MLP 750 (seeds: 852 / 744 / 655)} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Fig.~\ref{fig:cm} shows the confusion matrix of HGB: 99.944\,\% of the benign flows and 99.738\,\% of the attacks are classified correctly.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\columnwidth]{figures/task5_confusion_matrix.png}
+\caption{Test confusion matrix of the best model (HGB), in flows and as a percentage of the true class.}
+\label{fig:cm}
+\end{figure}
+
+\subsection{Recall per attack label}
+Fig.~\ref{fig:recall} and Table~\ref{tab:perlabel} give the recall per attack label with the number of test flows. HGB detects at least 98.6\,\% of every family with 200 or more test flows except Bot (160 of 219, 73.1\,\%); XSS reaches 94.4\,\% (84 of 89). The MLP follows the same pattern at a lower level, with Bot at 53.0\,\% and SSH-Patator at 93.7\,\%. LogReg detects the large volumetric attacks (DDoS 99.6\,\%, DoS Hulk 96.9\,\%) but almost nothing of SSH-Patator (5.1\,\%) and none of the Bot, Web Brute Force and XSS flows. Heartbleed, SQL Injection and Infiltration have 1, 3 and 4 test flows; we report them as counts and draw no conclusion from them.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/task5_recall_per_label.png}
+\caption{Test recall per attack label for labels with at least 10 test flows ($n$ = number of test flows). LogReg detects none of the Web Brute Force, Bot and XSS flows (bars marked 0).}
+\label{fig:recall}
+\end{figure*}
+
+\begin{table}[t]
+\caption{Detected / total test flows per label (BENIGN: flows correctly not flagged). Labels with fewer than 10 test flows are counts only.}
+\label{tab:perlabel}
+\centering\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Label & $n$ & LogReg & HGB & MLP s44 \\
+\midrule
+BENIGN & 279,447 & 275,999 & 279,291 & 279,264 \\
+DoS Hulk & 25,822 & 25,025 & 25,782 & 25,647 \\
+DDoS & 19,317 & 19,248 & 19,311 & 19,302 \\
+DoS GoldenEye & 1,525 & 1,121 & 1,523 & 1,496 \\
+FTP-Patator & 873 & 498 & 872 & 869 \\
+DoS slowloris & 784 & 681 & 783 & 778 \\
+DoS Slowhttptest & 779 & 642 & 775 & 772 \\
+SSH-Patator & 489 & 25 & 485 & 458 \\
+PortScan & 302 & 139 & 300 & 298 \\
+Web Brute Force & 220 & 0 & 217 & 201 \\
+Bot & 219 & 0 & 160 & 116 \\
+Web XSS & 89 & 0 & 84 & 83 \\
+\midrule
+Infiltration & 4 & 0/4 & 2/4 & 1/4 \\
+Web SQL Injection & 3 & 0/3 & 0/3 & 1/3 \\
+Heartbleed & 1 & 0/1 & 1/1 & 1/1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Error analysis}
+We inspected the 132 false negatives and 156 false positives of HGB, with the features mapped back to their original units by inverting the scaler and the signed log1p of the fitted pipeline; notebook 05 lists 24 missed flows (up to two per label) and the 10 false alarms with the highest attack score.
+
+\textbf{Missed attacks.} Bot accounts for 59 of the 132 misses, DoS Hulk for 40; every other family contributes at most six. The misses are shared: 127 of them are also missed by LogReg, 129 by the MLP, and 125 by all three models, so they are a property of the flows rather than of one model. What these flows have in common is that they are tiny. The median missed flow has two forward packets, no forward payload and lasts 19\,ms, and 56.8\,\% have at most two forward packets, against 5.0\,\% of the detected flows of the same labels, whose median flow carries 11,595 backward bytes. Such flows are single connection attempts or fragments of an attack (an unanswered SYN, a lone reset or keep-alive) and look exactly like the many short benign flows in these 74 statistics. Some are probably not attacks at all: Engelen et al.\ \cite{engelen2021} show that CIC-IDS2017 labels payload-less fragments and failed attempts as attacks.
+
+\textbf{False alarms.} The most confident false alarms are benign flows of about 63 seconds with seven forward packets, no payload and no answer, i.e.\ connections kept open without data. They resemble slow DoS attacks (slowloris, Slowhttptest), which also hold connections open with almost no data. False alarms occur on attack days (44 on the Friday PortScan afternoon, 32 on Wednesday) but also 24 on the benign-only Monday, so at least part of them are genuine false alarms and not label errors.
+
+\subsection{Best model and its cost}
+HGB is the best model and also the cheapest to train (0.82\,min on the full training set against 7.0\,min per MLP seed); its inference time (25.4\,ms per 10,000 flows) is of the same order as the MLP's (29.8\,ms), and both are far below any real-time constraint: about 400,000 flows per second on one laptop CPU. The MLP's extra training cost and tuning effort therefore bring no benefit on these features. LogReg is the fastest at inference (1.5\,ms) but produces 22 times more false alarms than HGB and misses whole families, so its low cost does not compensate.
+
+\textbf{Why is PR-AUC the primary metric and not accuracy?} Only 15.3\,\% of the test flows are attacks, so a detector that never raises an alarm already reaches 84.71\,\% accuracy, and all three of our models lie between 98.0\,\% and 99.9\,\%. Accuracy is dominated by the benign majority and hides the difference between missing 132 and 3,048 attacks. PR-AUC summarises precision and recall of the attack class over all thresholds, does not depend on the threshold rule, and drops sharply when false alarms rise among a large benign population.
+
+\textbf{False alarms per day.} At its test FPR of 0.0558\,\%, HGB would raise about 558 false alarms per day in a SOC that sees one million flows per day if all of them were benign (473 at the 84.7\,\% benign share of our test set); the MLP 655--852 depending on the seed, and LogReg 12,339. Even the best model would need triage or aggregation of alerts before it reaches an analyst.
+
+\textbf{Is the vendor's claim of 99.9\,\% accuracy meaningful?} Not on its own. Our best leakage-free model reaches 99.913\,\% accuracy and still misses 27\,\% of the Bot flows and raises hundreds of false alarms per million flows; the MLP reaches 99.82\,\% with three times more missed attacks. Accuracy depends on the class mix of the test set, hides which attacks are missed, and says nothing about whether duplicates of the test flows were in the training data. A meaningful claim would state PR-AUC, recall per attack family and the false-alarm rate, measured on a deduplicated test set.
+
+% ------------------------------------------------------------
+% 3) DISCUSSION AND LIMITATIONS
+% ------------------------------------------------------------
+\section{Discussion and Limitations}
+\label{sec:discussion}
+\textbf{What the results show.} On a leakage-free split of CIC-IDS2017, a gradient-boosted tree ensemble is the best detector and the cheapest to train; the MLP is a close second and not justified by its cost; a linear model is not sufficient. The remaining errors are concentrated in Bot and in tiny attack fragments that all models miss, and the most confident false alarms are idle long connections that resemble slow DoS traffic.
+
+\textbf{What the results do not show.} (i)~\emph{Generalisation to other networks or days.} The split is random over flows, so training and test flows come from the same days, hosts and attack tools. A flow of a given attack session can be in the training set while the next flow of the same session is in the test set; the near-perfect scores therefore measure recognition of these specific attacks in this testbed, not detection of new attacks or of the same attacks elsewhere. A split by day or by attack would be much harder \cite{arp2022}. (ii)~\emph{Label quality.} Part of the remaining errors are likely labelling artefacts \cite{engelen2021}; we did not relabel flows, so the true error rate may be lower than reported for some families and different for others. (iii)~\emph{Rare attacks.} Heartbleed, SQL Injection and Infiltration have 1--4 test flows; nothing can be concluded about them. (iv)~\emph{Statistical uncertainty.} Differences in the fourth or fifth decimal of PR-AUC between HGB and the MLP rest on a few hundred test errors; we used one split seed and three MLP seeds but no repeated splits or confidence intervals for the baselines. (v)~\emph{Threshold rule.} Maximum F1 on validation treats a missed attack and a false alarm as equally costly; a SOC would rather fix an alarm budget (e.g.\ highest recall at FPR $\le 0.01\,\%$), which would change recall and false alarms per day. (vi)~\emph{Cost.} Training times were measured on two different machines and only CPU inference was timed; HGB was tuned on a 200,000-row subsample, so a full-data search might shift its optimum slightly. (vii)~\emph{Removed information.} Dropping \texttt{Destination Port} and all conflicting vectors makes the task harder and more honest, but the absolute numbers are not comparable with papers that keep them.
+
+% ------------------------------------------------------------
+% 4) APPENDIX A: evidence for Tasks 3 and 5
+%    (place after the Task 2 figures; Task 4 figures of Part C go between Task 3 and Task 5)
+% ------------------------------------------------------------
+\begin{figure*}[p]\centering
+\includegraphics[width=0.82\textwidth]{figures/A10_task3_logreg_search_validation_pr_auc.png}
+\caption{Task 3: logistic regression hyperparameter search loop and validation PR-AUC for every value of $C$ tried (notebook 03, In[3]).}
+\label{fig:A_t3_lr}\end{figure*}
+\begin{figure*}[p]\centering
+\includegraphics[width=0.82\textwidth]{figures/A11_task3_hgb_search_validation_pr_auc.png}
+\caption{Task 3: HistGradientBoosting hyperparameter search loop and validation PR-AUC for every configuration tried (notebook 03, In[4]).}
+\label{fig:A_t3_hgb}\end{figure*}
+\begin{figure*}[p]\centering
+\includegraphics[width=0.82\textwidth]{figures/A12_task5_test_evaluation_metric_table.png}
+\caption{Task 5: the single test-set evaluation cell and its metric table for all models (notebook 05, In[4]).}
+\label{fig:A_t5_test}\end{figure*}
+\begin{figure*}[p]\centering
+\includegraphics[width=0.82\textwidth]{figures/A13_task5_confusion_matrix_best_model.png}
+\caption{Task 5: confusion matrix of the best model, HGB (notebook 05, In[5]).}
+\label{fig:A_t5_cm}\end{figure*}
+\begin{figure*}[p]\centering
+\includegraphics[width=0.82\textwidth]{figures/A14_task5_recall_per_attack_label_with_counts.png}
+\caption{Task 5: recall per attack label with the number of test flows; rare labels as counts only (notebook 05, In[6]).}
+\label{fig:A_t5_recall}\end{figure*}
