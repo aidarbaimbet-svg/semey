@@ -33,9 +33,9 @@ The order matters: columns first, then duplicates, then the split, and only then
 | 1 | Data audit: duplicates, conflicting labels, NaN/Inf, negative values, broken labels | `01_data_audit.ipynb` | A | done |
 | 2 | Cleaning, leakage-free 70/15/15 split, preprocessing fitted on train only | `02_cleaning_splits.ipynb` | A | done |
 | 3 | Baselines: logistic regression and a tree-based model, tuned on validation | `03_baselines.ipynb` | B | pending |
-| 4 | PyTorch MLP (3 seeds, early stopping on validation PR-AUC) | `04_mlp.ipynb` | C | pending |
+| 4 | PyTorch MLP (3 seeds, early stopping on validation PR-AUC) | `04_mlp.ipynb` | C | done |
 | 5 | Test evaluation (test set scored once), confusion matrix, per-attack recall, error analysis | `05_evaluation.ipynb` | B | pending |
-| 6 | Leakage demonstration: naive pipeline against the clean one | `06_leakage.ipynb` | C | pending |
+| 6 | Leakage demonstration: naive pipeline against the clean one | `06_leakage.ipynb` | C | done |
 
 Deliverables: the notebooks above, the report (`report/`), this README, and the contribution statement (`docs/CONTRIBUTIONS.md`).
 
