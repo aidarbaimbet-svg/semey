@@ -1,12 +1,12 @@
-# versions of the Part A reference run (run `pip freeze` on your own machine and update before submission)
-numpy==2.5.3
-pandas==3.0.5
-scikit-learn==1.9.1
+# versions of the final runs of 02, 03 and 05 (Participant B machine); scikit-learn >= 1.10 is needed (LogisticRegression(alpha=...))
+numpy==2.5.4
+pandas==3.1.2
+scikit-learn==1.10.0
 matplotlib==3.11.2
 joblib==1.6.0
 jupyter
 nbformat
 nbconvert
 ipykernel
-# Participant C (04_mlp, 06_leakage) additionally needs:
-torch
+# Participant C (04_mlp, 06_leakage) and 05_evaluation additionally need:
+torch==2.15.0
