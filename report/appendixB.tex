@@ -1,0 +1,23 @@
+% Appendix B: individual contribution statement. Keep in sync with docs/CONTRIBUTIONS.md and the Git history
+% (export: git log --pretty=format:"%h %an %ad %s" --date=short > docs/git_log.txt).
+Table~\ref{tab:contrib} lists who did what. Commit hashes refer to the team repository \url{https://github.com/aidarbaimbet-svg/semey}; every member committed their own work.
+
+\begin{table}[h]
+\caption{Contributions and main commits.}
+\label{tab:contrib}
+\centering\footnotesize
+\begin{tabular}{@{}p{1.75cm}p{2.6cm}p{1.65cm}p{1.35cm}@{}}
+\toprule
+Member & Parts & Notebooks & Commits \\
+\midrule
+A: Baimbet Aidar & Tasks 1--2; Data, Method (cleaning, splits); README & 01, 02 & 4891c88, c851df7 \\
+B: Daurenov Adilzhan & Tasks 3, 5; Method (baselines), Results, Discussion & 03, 05 & 55b5ba3, 8bc25b5, 1299d4f, 0e80766, d5dbefa \\
+C: Torekhan Zhasulan & Tasks 4, 6; Method (MLP), Leakage experiment & 04, 06 & ae647ba, 93f4fbe \\
+All & Abstract, Introduction, Conclusion, PDF assembly & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Reused code, data and models.} scikit-learn, PyTorch, pandas, NumPy and matplotlib; the CIC-IDS2017 dataset \cite{sharafaldin2018}. No pretrained models were used.
+
+\textbf{Generative AI.} Participant B: Claude (Anthropic, used through Claude Code) helped write and debug the code of notebooks 03 and 05, render the Appendix A screenshots of Tasks 3 and 5, draft the Part B sections, and draft the shared Abstract, Introduction and Conclusion and the assembly of this report. The notebooks were re-run top to bottom and every number in the Part B sections was compared with the notebook outputs. Verified by hand by Participant B: \textbf{[to be completed by B]}. Participants A and C: \textbf{[state any use of generative AI, or ``none'']}.

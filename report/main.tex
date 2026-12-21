@@ -1,0 +1,82 @@
+% ============================================================
+% DLC Assignment 1 - team report (IEEE conference template). Compile this file (pdflatex, twice).
+% Structure required by the assignment: Abstract, Introduction, Data, Method, Results, Leakage experiment,
+% Discussion and limitations, Conclusion, References, Appendix A (evidence), Appendix B (contributions).
+%
+% Part A: partA_main.tex (Data, Method: cleaning and splits), partA_appendix.tex (Fig. A1-A9)
+% Part B: partB_method.tex (Method: baselines), partB_results.tex, partB_discussion.tex,
+%         partB_appendix_task3.tex, partB_appendix_task5.tex
+% Part C: partC_method.tex (Method: MLP), partC_leakage.tex (Leakage experiment),
+%         partC_appendix_task4.tex, partC_appendix_task6.tex  -> included automatically once they exist
+% Abstract, Introduction and Conclusion are shared by the whole team (DRAFT, to be reviewed by all).
+% ============================================================
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx,booktabs,array,cite}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\partC}[2]{\IfFileExists{#1.tex}{\input{#1}}{\par\noindent\fbox{\parbox{0.95\linewidth}{\textbf{[Part C, to be added: #2 (file \texttt{#1.tex})]}}}\par}}
+
+\begin{document}
+\title{Leakage-Free Data Preparation and MLP-Based Intrusion Detection on CIC-IDS2017}
+\author{\IEEEauthorblockN{Baimbet Aidar, Daurenov Adilzhan, Torekhan Zhasulan}
+\IEEEauthorblockA{Team semey, Deep Learning in Cybersecurity, Assignment 1\\Astana IT University\\Code: \url{https://github.com/aidarbaimbet-svg/semey}}}
+\maketitle
+
+% ------------------------------------------------------------ shared: DRAFT
+\begin{abstract}
+A vendor claims 99.9\,\% accuracy for a neural intrusion detector on CIC-IDS2017. We rebuild a detector on the same data with a leakage-free pipeline. An audit of 2,830,743 flows finds 11.7\,\% exact duplicates, conflicting labels, invalid values and a destination-port shortcut. After removing copied columns, the port, conflicting and duplicate rows ($-22.3$\,\%), we split the data 70/15/15 and fit all preprocessing on the training set only; no feature vector is shared between splits. On the untouched test set a gradient-boosted tree ensemble is the best detector (PR-AUC 0.99994, 558 false alarms per million flows) and trains faster than a PyTorch MLP (PR-AUC $0.99961\pm0.00002$ over three seeds); logistic regression reaches 0.97589. A naive pipeline leaves copies of 24.4\,\% of its test flows in training. Accuracy hides these differences: a detector that never raises an alarm already scores 84.7\,\%.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+A security operations centre (SOC) that buys an intrusion detection system needs to know how many attacks it will miss and how many false alarms it will raise on real traffic. Vendors and many papers report results on public benchmarks such as CIC-IDS2017 \cite{sharafaldin2018}, where almost any model reaches 99\,\% accuracy. Such numbers are easy to produce and hard to trust: CIC-IDS2017 contains many exact copies of flows, feature vectors with conflicting labels, invalid values and labelling errors \cite{engelen2021}, and a destination port that identifies several attacks by itself.
+
+The main risk is \emph{data leakage}: information about the test set reaches the model during training. If duplicates are removed after a random split, copies of test flows stay in the training set and the test score measures memorisation. If the imputer, scaler or feature selection is fitted on all data, or if hyperparameters, early stopping or the decision threshold are tuned on the test set, the reported score is optimistic in a way that cannot be seen from the final number \cite{arp2022}. Accuracy adds a second problem: with mostly benign traffic it is dominated by the majority class and says little about missed attacks or false alarms.
+
+In this report we (i)~audit the raw data and quantify every problem per day and per label (Sec.~\ref{sec:data}); (ii)~build train, validation and test sets that provably share no feature vector, with all preprocessing fitted on the training set (Sec.~\ref{sec:method}); (iii)~compare a PyTorch MLP with logistic regression and gradient-boosted trees under identical conditions, using PR-AUC, F1, precision, recall, false-positive rate and computational cost (Sec.~\ref{sec:results}); and (iv)~measure what a naive, leaky pipeline changes (Sec.~\ref{sec:leakage}).
+
+% ------------------------------------------------------------ Part A: Data + Method (cleaning, splits)
+\input{partA_main}
+
+% ------------------------------------------------------------ Part C: Method, MLP (Task 4)
+\partC{partC_method}{Method subsection on the MLP: architecture, pos\_weight, Adam with weight decay, early stopping on validation PR-AUC, learning curves, three seeds, parameters and timings (Task 4)}
+
+% ------------------------------------------------------------ Part B: Method, baselines (Task 3)
+\input{partB_method}
+
+% ------------------------------------------------------------ Part B: Results (Task 5)
+\input{partB_results}
+
+% ------------------------------------------------------------ Part C: Leakage experiment (Task 6)
+\section{Leakage Experiment}
+\label{sec:leakage}
+\partC{partC_leakage}{naive vs clean pipeline, test rows with an exact copy in train, side-by-side metrics and their interpretation (Task 6)}
+
+% ------------------------------------------------------------ Part B: Discussion and limitations
+\input{partB_discussion}
+
+% ------------------------------------------------------------ shared: DRAFT
+\section{Conclusion}
+\label{sec:conclusion}
+A realistic result on CIC-IDS2017 requires removing columns, conflicting rows and duplicates \emph{before} the split and fitting every data-dependent step on the training set; we prove the independence of the splits by a zero hash overlap and publish a manifest that rebuilds them. Under these conditions gradient-boosted trees are the best and cheapest detector (test PR-AUC 0.99994, F1 0.99715, 132 missed attacks and 156 false alarms among 329,874 flows). The MLP comes close (PR-AUC 0.99961) but does not justify its higher training cost, and a linear model misses entire attack families. The remaining errors are tiny attack fragments, mostly Bot, and idle benign connections that resemble slow DoS traffic. A claim of 99.9\,\% accuracy is therefore not informative: our best model reaches it while still missing a quarter of the Bot flows and raising hundreds of false alarms per million flows. Evaluation on other days or networks, cleaner labels and an alarm-budget threshold are the next steps.
+
+% ------------------------------------------------------------ References
+\input{partA_refs}
+
+% ------------------------------------------------------------ Appendix A: evidence (screenshots, in task order)
+\appendices
+\section{Evidence (notebook screenshots)}
+\begingroup
+\renewcommand{\thefigure}{A\arabic{figure}}
+\setcounter{figure}{0}
+\input{partA_appendix}          % Tasks 1-2
+\input{partB_appendix_task3}    % Task 3
+\partC{partC_appendix_task4}{Appendix A screenshots for Task 4}
+\input{partB_appendix_task5}    % Task 5
+\partC{partC_appendix_task6}{Appendix A screenshots for Task 6}
+\endgroup
+
+% ------------------------------------------------------------ Appendix B: contributions
+\section{Individual Contribution Statement}
+\input{appendixB}
+
+\end{document}
