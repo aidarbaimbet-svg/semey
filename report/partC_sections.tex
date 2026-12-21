@@ -1,0 +1,106 @@
+% ============================================================
+% Part C of the DLC Assignment 1 report: MLP (Task 4) and Leakage experiment (Task 6)
+% Author of Part C: Torekhan Zhasulan.
+% Paste into the team report (IEEEtran, conference option). Needs: graphicx, booktabs, array.
+% Every number below is printed by 04_mlp.ipynb / 06_leakage.ipynb.
+%
+% WHERE TO PASTE
+%   (1) "\subsection{MLP: model and training}"  -> inside Section "Method", after Part A's
+%       subsection "Preprocessing fitted on the training set only" (before "Limitations").
+%   (2) "\section{Leakage experiment}"           -> after Part B's Section "Results".
+%   (3) Appendix A screenshots: \input{partC_appendix_task4} after the Task 3 figures and
+%       \input{partC_appendix_task6} after the Task 5 figures. Figure numbers continue
+%       automatically, and the main text refers to them with \ref, so nothing has to be
+%       renumbered by hand.
+% ============================================================
+
+% ------------------------------------------------------------
+% (1) goes into Section "Method"
+% ------------------------------------------------------------
+\subsection{MLP: model and training}
+\label{sec:mlp}
+
+\textbf{Model.} The neural detector is a multilayer perceptron written in PyTorch. Each hidden layer is \texttt{Linear} $\rightarrow$ ReLU $\rightarrow$ Dropout, and a final \texttt{Linear} layer outputs one logit per flow; the input is the 74 preprocessed features of Sec.~\ref{sec:method}. The model class and our own training loop are shown in Figs.~\ref{fig:a_t4_model} and~\ref{fig:a_t4_loop}: mini-batches of 2,048 flows shuffled with a seeded generator, Adam with weight decay $10^{-5}$, and evaluation on the validation set after every epoch.
+
+\textbf{Class imbalance.} We use \texttt{BCEWithLogitsLoss} with $\textit{pos\_weight} = n_{\mathrm{benign}}/n_{\mathrm{attack}} = 1{,}304{,}087/235{,}325 = 5.542$, computed on the training set only. The loss of every attack flow is multiplied by this factor, so that on average both classes contribute equally to the gradient and the model is not pushed towards always predicting ``benign''. We prefer it to a weighted sampler because every training flow is still seen exactly once per epoch, whereas a sampler repeats attack flows and skips benign ones.
+
+\textbf{Early stopping.} After each epoch we compute the validation PR-AUC. The weights with the highest value so far are kept as the checkpoint, and training stops when the PR-AUC has not improved by at least $\Delta = 10^{-4}$ for 5 epochs (maximum 40 epochs). The threshold $\Delta$ is needed because the curve rises by about $10^{-5}$ per epoch late in training, which would otherwise never trigger the stop. The best checkpoint is restored at the end (Fig.~\ref{fig:a_t4_loop}). The test set is not loaded in the training notebook.
+
+\textbf{Choice of configuration.} Three configurations were trained with seed 42 and compared by validation PR-AUC only (Table~\ref{tab:mlp}, Fig.~\ref{fig:a_t4_search}). The differences are small; the largest network was selected because it has the highest validation PR-AUC, at about three times the training time (6.9 instead of 1.2 and 2.1 minutes). The final configuration was then trained with seeds 42, 43 and 44 (the seed-42 run of the search is reused, since code and seed are identical). Fig.~\ref{fig:mlpcurves} shows the learning curves: training and validation loss fall together and validation PR-AUC flattens after about 10 epochs, so there is no sign of overfitting; early stopping selected epochs 11, 14 and 14.
+
+\begin{table}[t]
+\caption{MLP configurations (seed 42) and the final configuration over three seeds. All numbers are on the validation set.}
+\label{tab:mlp}
+\centering\footnotesize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Hidden / dropout / lr & Params & Best ep. & Val PR-AUC \\
+\midrule
+{[128, 64]} / 0.1 / $10^{-3}$ & 17,921 & 10 & 0.99953 \\
+{[256, 128]} / 0.2 / $10^{-3}$ & 52,225 & 11 & 0.99956 \\
+{[512, 256, 128]} / 0.3 / $5{\cdot}10^{-4}$ & 202,753 & 11 & \textbf{0.99960} \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Final configuration, seeds 42, 43, 44 (mean $\pm$ std)}} \\
+PR-AUC & \multicolumn{3}{r}{$0.99961 \pm 0.00002$} \\
+ROC-AUC & \multicolumn{3}{r}{$0.99991 \pm 0.00001$} \\
+F1 & \multicolumn{3}{r}{$0.99379 \pm 0.00013$} \\
+Precision & \multicolumn{3}{r}{$0.99543 \pm 0.00053$} \\
+Recall & \multicolumn{3}{r}{$0.99216 \pm 0.00033$} \\
+False positive rate & \multicolumn{3}{r}{$0.00082 \pm 0.00010$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/fig_mlp_learning_curves.png}
+\caption{MLP learning curves for seeds 42, 43 and 44. Left: weighted binary cross-entropy (dimensionless) on the training set (solid, dropout on) and the validation set (dashed). Right: validation PR-AUC per epoch; dotted lines mark the epoch of the restored checkpoint.}
+\label{fig:mlpcurves}
+\end{figure*}
+
+\textbf{Cost.} The final MLP has 202,753 trainable parameters. On our hardware (Linux, x86-64, 2 CPU threads, no GPU) one seed trains in 7.0 minutes on average, 21.1 minutes for the three seeds, and inference takes 23.5 ms per 10,000 flows (median of 20 runs, batch of 10,000; Fig.~\ref{fig:a_t4_cost}). The decision threshold for every model is chosen on the validation set by maximum F1; for the three seeds it lies between 0.87 and 0.93.
+
+\textbf{Variation between seeds.} The standard deviation of validation PR-AUC over the three seeds is 0.00002 and that of F1 is 0.00013 (Fig.~\ref{fig:a_t4_seeds}). A difference between two models that is smaller than this spread cannot be distinguished from the effect of the random seed, so we only call one model better than another when the gap is clearly larger than the seed variation. With three seeds this estimate of the spread is itself rough.
+
+% ------------------------------------------------------------
+% (2) goes after Section "Results"
+% ------------------------------------------------------------
+\section{Leakage experiment}
+\label{sec:leakage}
+
+\textbf{Setup.} To measure the effect of leakage we built a deliberately naive pipeline and trained the same MLP on it: the final configuration of Sec.~\ref{sec:mlp}, seed 42, the same training loop, early stopping on the (naive) validation set and the same max-F1 threshold rule. Column removal, label repair and the negative-value flags are also identical, so only three things differ from the clean pipeline: (i) duplicates and conflicting duplicates are \emph{not} removed; (ii) the 2,830,743 raw rows are split at random (70/15/15, stratified, seed 42) into 1,981,520 / 424,611 / 424,612 rows; (iii) the imputer, the variance filter and the scaler are fitted on \emph{all} rows (Fig.~\ref{fig:a_t6_code}). Because the scikit-learn pipeline does not fit in 8\,GB of memory for 2.8 million rows, the naive notebook applies the same five steps column by column; a cell checks that the result is identical to the scikit-learn pipeline on 300,000 rows (maximum difference 0).
+
+\textbf{Overlap.} In the naive split, 103,775 of the 424,612 test rows (24.44\,\%) have an exact copy of their feature vector in the training set, and 103,417 of these copies also carry the same label (Fig.~\ref{fig:a_t6_overlap}). The validation set is affected in the same way (24.42\,\%). The copies are concentrated in a few classes: 23,549 of 23,787 PortScan test flows (99\,\%), 8,995 of 34,782 DoS Hulk flows and 70,252 of 340,965 benign flows. In the clean pipeline the overlap is zero (Sec.~\ref{sec:method}).
+
+\begin{table}[t]
+\caption{Same MLP (seed 42), clean vs naive pipeline, each on its own test set with its own validation-tuned threshold.}
+\label{tab:leak}
+\centering\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Metric (test set) & Clean & Naive \\
+\midrule
+Test rows & 329,874 & 424,612 \\
+Test rows with a copy in train & 0 & 103,775 (24.4\,\%) \\
+PR-AUC & 0.99960 & 0.99950 \\
+ROC-AUC & 0.99991 & 0.99988 \\
+F1 & 0.99385 & 0.99353 \\
+Precision & 0.99527 & 0.99066 \\
+Recall & 0.99244 & 0.99641 \\
+False positive rate & 0.085\,\% & 0.231\,\% \\
+False positives / false negatives & 238 / 381 & 786 / 300 \\
+Threshold (max F1 on validation) & 0.882 & 0.781 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Results.} Table~\ref{tab:leak} compares the two pipelines (Fig.~\ref{fig:a_t6_metrics}). Contrary to the usual expectation, the naive pipeline does not raise the headline numbers for our MLP: PR-AUC, ROC-AUC and F1 are almost unchanged and slightly lower. What changes is the operating point. Recall rises from 0.99244 to 0.99641, while precision falls from 0.99527 to 0.99066 and the false positive rate grows 2.7 times, from 0.085\,\% to 0.231\,\%: 852 versus 2,305 false alarms per million benign flows.
+
+To understand this, we scored the naive model separately on parts of the naive test set (Fig.~\ref{fig:a_t6_subsets}). On test rows that have a consistently labelled copy in training its error rate is 0.30\,\%, on rows without a copy 0.19\,\%. The regularised MLP (dropout, weight decay, early stopping) learns a smooth decision function and does not store individual training rows, so it gains nothing from the copies. The 12,346 test rows that belong to conflicting groups (identical vectors with different labels, mostly PortScan or DoS Hulk versus benign) have an error rate of 1.51\,\%; 160 of their 168 benign rows are flagged as attacks. Most of the extra false positives, however, come from rows outside these groups (626 false positives). The naive training set is different: it has 19.70\,\% attacks instead of 15.29\,\% (hence a smaller \textit{pos\_weight}), it is dominated by repeated PortScan and DoS Hulk flows, and it contains vectors labelled both benign and attack. The likely result is a model and a validation-tuned threshold that lean towards raising alarms.
+
+\textbf{Why the naive numbers must not be reported.} A quarter of the naive test set is training data, the early-stopping epoch and the threshold are chosen on a validation set with the same overlap, and the class mix differs (23,787 PortScan test flows instead of 302). The naive score therefore measures neither performance on unseen traffic nor anything that can be compared with the clean result. For our MLP the leak happens to change the false-alarm rate rather than PR-AUC; a model that can memorise single rows, such as a deep decision tree or $k$-nearest neighbours, would profit much more from the copies, which is how leaky evaluations of CIC-IDS2017 reach near-perfect scores. We did not test such a model. Whether a leak inflates or deflates a given metric depends on the model and the metric, and a reader cannot tell which happened, so only the clean numbers are valid results.
+
+\textbf{Which metric changed most?} The false positive rate (2.7 times higher) and with it precision; recall moved in the other direction and PR-AUC hardly changed. The reason is the different training data of the naive pipeline described above, not memorisation of copies.
+
+\textbf{How could a reviewer detect this kind of leakage?} By checking whether the paper states that duplicates (and conflicting duplicates) were removed \emph{before} the split; by hashing the feature vectors of the published train and test sets and counting identical vectors; by checking whether scaling, imputation or feature selection were fitted before splitting; by treating near-perfect scores on CIC-IDS2017 as a warning sign \cite{arp2022, engelen2021}; and by re-running the method on a deduplicated or time-based split and comparing the results.
+
