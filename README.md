@@ -142,3 +142,32 @@ Names and commit hashes per member are in [`docs/CONTRIBUTIONS.md`](docs/CONTRIB
 - Sharafaldin, Lashkari, Ghorbani. *Toward generating a new intrusion detection dataset and intrusion traffic characterization.* ICISSP 2018.
 - Engelen, Rimmer, Joosen. *Troubleshooting an intrusion detection dataset: the CICIDS2017 case study.* 2021.
 - Arp et al. *Dos and don'ts of machine learning in computer security.* USENIX Security 2022.
+## Part C results (Tasks 4 and 6)
+
+**Task 4: MLP.** PyTorch MLP (Linear -> ReLU -> Dropout per hidden layer, one output logit) with its own training loop: Adam (weight decay 1e-5), batch 2,048, `BCEWithLogitsLoss(pos_weight = n_benign / n_attack = 1,304,087 / 235,325 = 5.542)` computed on the training set only. Early stopping on validation PR-AUC (patience 5, min_delta 1e-4, max 40 epochs); the best checkpoint is restored. The test set is never loaded in `04_mlp`.
+
+| configuration (hidden layers / dropout / lr) | parameters | best epoch | validation PR-AUC |
+|---|---|---|---|
+| [128, 64] / 0.1 / 1e-3 | 17,921 | 10 | 0.99953 |
+| [256, 128] / 0.2 / 1e-3 | 52,225 | 11 | 0.99956 |
+| **[512, 256, 128] / 0.3 / 5e-4 (final)** | **202,753** | 11 | **0.99960** |
+
+- Final configuration, seeds 42 / 43 / 44: validation PR-AUC **0.99961 ± 0.00002**, F1 0.99379 ± 0.00013, recall 0.99216 ± 0.00033, FPR 0.082 % (best epochs 11 / 14 / 14).
+- Cost: 7.0 min training per seed (21.1 min for 3 seeds), inference 23.5 ms per 10,000 flows (2 CPU threads, no GPU).
+- Checkpoints `artifacts/mlp_seed42.pt`, `mlp_seed43.pt`, `mlp_seed44.pt` and `artifacts/mlp_config.json` are used by `05_evaluation` and `06_leakage`; cells tagged `mlp-code` in `04_mlp` are the single source of the MLP code (`common.mlp_namespace()`).
+
+**Task 6: leakage experiment.** The same MLP (final configuration, seed 42, same loop and threshold rule) trained on a naive pipeline: no deduplication, random 70/15/15 split of the 2,830,743 raw rows, imputer/variance filter/scaler fitted on all rows. Column removal, label repair and negative-value flags are the same as in the clean pipeline.
+
+| test set | clean | naive |
+|---|---|---|
+| test rows with an exact copy in train | **0** | **103,775 of 424,612 (24.4 %)** |
+| PR-AUC | 0.99960 | 0.99950 |
+| recall | 0.99244 | 0.99641 |
+| precision | 0.99527 | 0.99066 |
+| FPR | 0.085 % | 0.231 % (2.7x) |
+| false positives / false negatives | 238 / 381 | 786 / 300 |
+
+- 23,549 of 23,787 PortScan test flows in the naive split have a copy in train.
+- For this regularised MLP the leak does **not** raise PR-AUC: the model does not memorise rows (error rate 0.30 % on test rows with a copy in train vs 0.19 % on rows without). What changes is the operating point: the naive training data (19.7 % attacks, repeated PortScan/DoS Hulk flows, conflicting labels) push the model and its threshold towards more alarms: higher recall, 2.7x more false positives.
+- The naive numbers must not be reported: a quarter of the naive test set is training data, the threshold and early stopping are tuned on an equally leaky validation set, and the class mix differs from the clean test set.
+- The naive preprocessing is written column by column because the scikit-learn pipeline does not fit in 8 GB RAM for 2.8 M rows; a cell checks that it is identical to the scikit-learn pipeline on 300,000 rows.
