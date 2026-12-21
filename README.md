@@ -73,6 +73,7 @@ Baselines are tuned on validation PR-AUC (tuning subsample of 200,000 training r
 - `l2_regularization=1` is required: with the default 0 the boosting diverges on the full training set (validation PR-AUC falls to 0.945; notebook `03`, section 4b).
 - Hardest family: Bot (HGB 160 / 219 detected). The missed flows are tiny connection fragments (median 2 forward packets, no payload) that all three models miss.
 - The test set has 50,427 attacks among 329,874 flows; a detector that never alarms already scores 84.71% accuracy.
+
 ## Part C results (Tasks 4 and 6)
 
 **Task 4: MLP.** PyTorch MLP (Linear -> ReLU -> Dropout per hidden layer, one output logit) with its own training loop: Adam (weight decay 1e-5), batch 2,048, `BCEWithLogitsLoss(pos_weight = n_benign / n_attack = 1,304,087 / 235,325 = 5.542)` computed on the training set only. Early stopping on validation PR-AUC (patience 5, min_delta 1e-4, max 40 epochs); the best checkpoint is restored. The test set is never loaded in `04_mlp`.
@@ -112,7 +113,7 @@ Baselines are tuned on validation PR-AUC (tuning subsample of 200,000 training r
 | `03_baselines.ipynb` ... `06_leakage.ipynb` | Parts B and C, added in their own commits |
 | `report/tables/` | result tables written by the notebooks (`task3_*_search.csv`, `task5_test_metrics.csv`, `task5_recall_per_label.csv`) |
 | `artifacts/` | small result files (committed): `split_manifest.csv.gz`, `audit_table.csv`, `audit_per_day_label.csv`, `preprocess_meta.json`. Large files such as `data_splits.npz` and the fitted pipeline are generated locally and not committed |
-| `report/` | LaTeX sections of the report, figures, Appendix A screenshots |
+| `report/` | LaTeX sections of the report (`partA_*`, `partB_*`, `partC_*` .tex), figures, Appendix A screenshots |
 | `docs/` | contribution statement, git workflow, GitHub setup guide |
 | `run_partA.ps1` | Windows script that unpacks the dataset, installs requirements and runs notebooks 01 and 02 |
 | `data/` | the dataset (**never committed**) |
@@ -143,6 +144,7 @@ Notebook `02` writes `artifacts/`, which every later notebook reads. `05` and `0
 - `artifacts/preprocess_pipeline.joblib` needs `common.py` importable to load.
 - Hardware (Participant A): 13th Gen Intel Core i7-13700H, 16 GB RAM, Windows 11 Pro; the GPU is not used in Part A. Run time measured with `run_partA.ps1` (Python 3.12.10): `01` 0.6 min, `02` 1.3 min.
 - Hardware (Participant B): AMD Ryzen 7 4800H (8 cores), 16 GB RAM, Windows 11 Pro, CPU only, Python 3.14.7. Run times: `02` 1.8 min, `03` 5.2 min, `05` 0.5 min. The rebuilt split manifest is identical to Participant A's.
+- Hardware (Participant C): Linux, x86-64, 2 CPU threads, 8 GB RAM, no GPU, Python 3.13, PyTorch 2.15. Run times: `04` about 25 min (configuration search + 3 seeds), `06` about 15 min (peak RAM about 4 GB).
 - Reference run (Linux container, 2 CPU cores, 7 GB RAM, no GPU): `01` about 0.5 min, `02` about 1.2 min, peak RAM about 4 GB.
 
 ## Decisions made in Part A
