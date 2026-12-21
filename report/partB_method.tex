@@ -1,0 +1,31 @@
+% ------------------------------------------------------------
+% 1) METHOD: classical baselines (Task 3)
+% ------------------------------------------------------------
+\subsection{Classical baselines}
+\label{sec:baselines}
+To decide whether an MLP is justified we train two classical models on exactly the same splits and the same fitted preprocessing as the MLP (the 74 features of Sec.~\ref{sec:method}): a logistic regression (LogReg) with \texttt{class\_weight="balanced"}, which weights each class inversely to its frequency, and a gradient-boosted tree ensemble, scikit-learn's \texttt{HistGradientBoostingClassifier} (HGB). Hyperparameters are chosen only on the validation set, by validation PR-AUC (average precision). To save time the search is run on a stratified subsample of 200,000 training rows (attack share unchanged, 15.287\,\%); the validation set is used in full, and the final models are retrained on the \emph{full} training set of 1,539,412 rows.
+
+Table~\ref{tab:search} lists every value tried (Fig.~\ref{fig:A_t3_lr} and Fig.~\ref{fig:A_t3_hgb}). For LogReg we searched the inverse regularisation strength $C\in\{10^{-3},\ldots,10^{3}\}$; validation PR-AUC rises up to $C=100$ (0.97747) and then flattens, so the model is effectively unregularised. For HGB we searched the learning rate $\times$ the number of leaves per tree with 200 trees and the built-in early stopping switched off, so that no part of the training data is held out and every choice is made by our validation set. All nine configurations reach 0.99966--0.99988; the best is learning rate 0.05 with 63 leaves. HGB is not class-weighted: PR-AUC depends only on the ranking of the scores and the decision threshold is chosen afterwards on validation (Sec.~\ref{sec:results}).
+
+One decision was forced by the data. With the scikit-learn default \texttt{l2\_regularization}$=0$, boosting \emph{diverged} on the full training set: as trees were added, the scores saturated at probability 0 or 1 and validation PR-AUC fell from 0.99965 after 30 trees to 0.945 after 170 trees (learning rate 0.1, 63 leaves). The cause is that the value of a leaf is $-G/(H+\lambda)$; in an almost pure leaf the hessian $H$ is close to zero, so with $\lambda=0$ the step explodes. With $\lambda=1$ the same configuration reaches 0.99993 and stays there until the last tree (notebook 03, Sec.~4b). We therefore fix $\lambda=1$ for every configuration. Retrained on the full training set, the final models reach a validation PR-AUC of 0.97737 (LogReg) and 0.99992 (HGB).
+
+\begin{table}[t]
+\caption{Validation PR-AUC of every hyperparameter value tried (tuning subsample of 200,000 training rows). Best values in bold.}
+\label{tab:search}
+\centering\small
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\multicolumn{8}{@{}l}{\textbf{LogReg}, \texttt{class\_weight=balanced}} \\
+$C$ & $10^{-3}$ & $10^{-2}$ & $10^{-1}$ & 1 & 10 & \textbf{100} & 1000 \\
+PR-AUC & .95977 & .96901 & .97473 & .97658 & .97730 & \textbf{.97747} & .97725 \\
+\midrule
+\multicolumn{8}{@{}l}{\textbf{HGB}, 200 trees, $\lambda=1$; rows: learning rate, columns: leaves} \\
+ & \multicolumn{2}{c}{15} & \multicolumn{2}{c}{31} & \multicolumn{3}{c}{63} \\
+0.05 & \multicolumn{2}{c}{.99966} & \multicolumn{2}{c}{.99986} & \multicolumn{3}{c}{\textbf{.99988}} \\
+0.1  & \multicolumn{2}{c}{.99987} & \multicolumn{2}{c}{.99988} & \multicolumn{3}{c}{.99988} \\
+0.2  & \multicolumn{2}{c}{.99987} & \multicolumn{2}{c}{.99988} & \multicolumn{3}{c}{.99986} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{What does each baseline tell us that the MLP results alone cannot?} LogReg shows how far a linear decision boundary on the same features gets. It misses entire families (Sec.~\ref{sec:results}), so the problem is not linearly separable and the non-linearity of the MLP is needed. HGB answers the opposite question: whether a neural network is needed at all. A strong non-neural model trained in under a minute is the reference the MLP has to beat; without it a PR-AUC of 0.9996 would look excellent although it is not the best achievable on these features. \textbf{Why do tree models work well on flow features?} The features are heterogeneous counts, durations, rates, flags and window sizes with heavy tails and very different scales. Trees split on thresholds, so they need no scaling, are unaffected by monotone transforms such as log1p, and directly express rule-like attack signatures (``initial window $=29{,}200$ and no backward payload''). Interactions between features are captured by the tree depth without any feature engineering.
