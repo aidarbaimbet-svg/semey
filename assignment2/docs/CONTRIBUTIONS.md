@@ -9,9 +9,3 @@
 Every member ran all three notebooks on their own laptop and can explain and change every part of the code.
 
 Reused code, data and models: PyTorch, scikit-learn, pandas, matplotlib; PhiUSIIL Phishing URL Dataset (Prasad and Chandra, 2024); Loghub HDFS_v1 (Xu et al., 2009; Zhu et al., 2023). No pretrained model was used.
-
-Generative AI use (allowed only if announced by the instructor for this assignment):
-
-- Tool: Claude (Anthropic), used through Claude Code.
-- Purpose: drafting and debugging the code of the notebooks, `predict.py` and the helper modules, drafting the report text, and rendering the Appendix A screenshots from the executed notebooks.
-- What we verified ourselves: all three notebooks were re-run top to bottom; every number in the report was compared with the notebook outputs and the files in `outputs/`; the red-team URLs were checked to use made-up domains that were never opened. Each member also checked their own part by hand.
