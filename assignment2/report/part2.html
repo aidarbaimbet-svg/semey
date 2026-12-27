@@ -1,0 +1,60 @@
+<!-- Part 2 (Participant B) -->
+<h2>3. Part 2: the silent cluster</h2>
+
+<h3>3.1 Sequences and block split (step 2.1)</h3>
+<p>We joined <code>Event_traces.csv</code> with <code>anomaly_label.csv</code> on <code>BlockId</code> (575,061 blocks, 2.93% anomalies, every block labelled) and drew a stratified
+sample of 150,000 blocks (seed 42; 4,392 anomalies, 2.93%). Sequences have median length 19, 95th percentile 28 and maximum 298, and use 29
+distinct events. There are only 7,988 distinct sequences: HDFS writes the same few event patterns for most blocks. A stratified 70/15/15 split
+by block gives 105,000 / 22,500 / 22,500 blocks with 3,074 / 659 / 659 anomalies, and no block in two splits (A10).
+Of the 22,500 test blocks, 21,642 have an event sequence that also occurs in train (<i>seen</i>). Only <b>858</b> are <i>unseen</i>
+(3.8%), and they are much more often anomalous: 167 anomalies, 19.5%.</p>
+<p><b>Why keep repeated sequences, and why report unseen ones separately?</b> In Assignment 1 a duplicate row was the same flow recorded twice,
+so it was an artefact. Here two identical sequences are two different blocks that went through the same life cycle. Repetition is how a healthy
+cluster looks, and the deployed model will see these patterns again at the same frequency. Removing them would distort both the class balance and
+the test distribution. But a model can score a seen sequence by memorising its label, so the all-blocks score partly measures recall of known
+patterns. The unseen subset measures what we actually doubt: generalisation to event sequences the model has never seen.</p>
+
+<h3>3.2 Count baseline and LSTM (steps 2.2-2.3)</h3>
+<p>The baseline counts each event per block (vocabulary from train: 29 events) and fits logistic regression with
+<code>class_weight="balanced"</code>. Validation PR-AUC was 0.924 / 0.941 / <b>0.981</b> for C = 0.1 / 1 / 10 (A11).
+For the LSTM, event IDs are indexed from train (E = 31 with padding and unknown; val/test contain no unknown event). We keep the first
+<b>L = 32</b> events, the 99th training percentile. Cutting at the 95th percentile (28) would truncate 14.7% of training anomalies, against 7.5% at L = 32.
+We truncate instead of windowing, so one block stays one sample in one split. The model is
+<code>Embedding(31, 16) → LSTM(64) on a pack_padded_sequence → last hidden state → Linear</code> with <b>21,553</b> parameters (A12), trained as
+in Part 1 (pos_weight 33.2). Validation PR-AUC improved, with dips, up to the 10-epoch cap; the best epoch was 10 (0.99823, Figure 4, A13),
+after 3.8 minutes. The validation threshold is 0.982 for the LSTM and 0.957 for the baseline.</p>
+<p><b>Without <code>pack_padded_sequence</code></b>, the LSTM would continue to run over the padding after the real end of each block, and
+the "last hidden state" would be the state after up to L − length padding steps. A 13-event block would be read through 19 padding
+steps, a 32-event block through none. The final state would then depend on the amount of padding, the real last events would be
+washed out, and the model would have to learn to ignore padding. Packing makes <code>h_n</code> the state after each block's own last event.</p>
+
+<figure><img src="figures/p2_rnn_learning_curves.png" style="width:66%"><figcaption>Figure 4. LSTM learning curves; the circle marks the kept checkpoint.</figcaption></figure>
+
+<table><caption>Table 4. HDFS test split (scored once), thresholds from validation</caption>
+<tr><th>subset</th><th>model</th><th>PR-AUC</th><th>F1</th><th>FPR</th><th>precision</th><th>recall</th><th>FN</th><th>FP</th></tr>
+<tr><td rowspan="2">all 22,500 blocks (659 anomalies)</td><td>counts + LogReg</td><td>0.98595</td><td><b>0.98272</b></td><td>0.082%</td><td>0.973</td><td>0.992</td><td>5</td><td>18</td></tr>
+<tr><td>LSTM</td><td><b>0.99795</b></td><td>0.98185</td><td><b>0.064%</b></td><td>0.979</td><td>0.985</td><td>10</td><td>14</td></tr>
+<tr><td rowspan="2">858 unseen sequences (167 anomalies)</td><td>counts + LogReg</td><td>0.93894</td><td><b>0.94767</b></td><td>2.03%</td><td>0.921</td><td>0.976</td><td>4</td><td>14</td></tr>
+<tr><td>LSTM</td><td><b>0.98374</b></td><td>0.93805</td><td><b>1.88%</b></td><td>0.924</td><td>0.952</td><td>8</td><td>13</td></tr>
+</table>
+<p>Table 4 (A14) shows that the LSTM ranks blocks clearly better than event counts, especially on unseen sequences (PR-AUC 0.984 against 0.939).
+At the chosen thresholds the two have similar F1: the LSTM raises fewer false alarms and the baseline misses fewer anomalies. On unseen sequences
+the false-alarm rate rises almost 30 times, from 0.06% to 1.9%. This is the number to expect for patterns the model has not met.</p>
+
+<h3>3.3 Order test (step 2.3)</h3>
+<p>We shuffled the events inside every test sequence (only within the L events the LSTM reads, so its event counts are unchanged; A15).
+PR-AUC falls from 0.998 to <b>0.053</b> on all blocks and from 0.984 to 0.227 on unseen ones, and the FPR rises from 0.06% to 56%.
+12,401 of 22,500 alerts flip. <b>The LSTM does use event order</b>: identical counts in a different order give a different answer. The size of the drop
+also shows that shuffled sequences are unlike anything in training. Normal blocks become "abnormal" once their write-serve-delete
+order is broken, so this test shows the model depends on order, not that order carries more information than counts. The order-blind baseline
+(0.986) already finds most anomalies from counts alone, and order adds the remaining ranking quality.</p>
+
+<h3>3.4 Three blocks explained (step 2.4, A16)</h3>
+<p><b>Detected, highest score (1.000).</b> A normal write phase (E5 receiving, E11/E9 packet responders, E26 blockMap updates) is
+followed by a deletion phase with two <code>E20 Unexpected error trying to delete block … BlockInfo not found in volumeMap</code>, an event
+that normal training blocks practically never contain. The DataNode is asked to delete a block it does not know.
+<b>Detected, closest to the threshold (0.983).</b> The block is served several times with three <code>E4 Got exception while serving</code>
+(0.6 per normal block on average) and ends with an <code>E20</code>. The evidence is real but weaker, because E4 also appears in normal blocks.
+<b>Missed (score 0.025).</b> The block has 39 events, more than L = 32. The LSTM stops inside a run of fifteen <code>E4</code> exceptions and never sees
+the <code>E20</code> at position 38, so what it reads resembles a busy but healthy block. The count baseline sees the whole block and flags it (0.998).
+Truncation hides late evidence; windows of length L kept in the block's split would fix this case.</p>
