@@ -1,0 +1,11 @@
+url,intent,technique
+https://www.paypal-account-verify.com,phishing,shortcut format (https://www. bare host) + brand in domain
+https://www.paypa1.com,phishing,look-alike characters (1 for l)
+https://www.rnicrosoft-support.com,phishing,look-alike characters (rn for m)
+https://www.appleid.apple.com.verify-session.net,phishing,brand in subdomain
+https://www.office365-mailbox-upgrade.com,phishing,shortcut format (https://www. bare host) + brand in domain
+http://www.greenvalleylibrary.org,legitimate,http scheme (breaks the shortcut)
+https://greenvalleylibrary.org/,legitimate,no www and trailing slash (breaks the shortcut)
+https://www.greenvalleylibrary.org/events/2026/winter-reading-programme,legitimate,long path
+https://portal.northbridge-university.edu/student/login,legitimate,subdomain + login path
+https://www.cityhall-semey.kz/services/permits?id=4821,legitimate,long path + query

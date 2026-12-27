@@ -1,0 +1,11 @@
+url,intent,technique,cnn score,alert,fooled,tfidf score,tfidf fooled
+https://www.paypal-account-verify.com,phishing,shortcut format (https://www. bare host) + brand in domain,0.0071396995,0,True,0.20573509,True
+https://www.paypa1.com,phishing,look-alike characters (1 for l),0.0013286188,0,True,0.0012474576,True
+https://www.rnicrosoft-support.com,phishing,look-alike characters (rn for m),0.010827725,0,True,0.159452,True
+https://www.appleid.apple.com.verify-session.net,phishing,brand in subdomain,0.092906736,0,True,0.93862975,False
+https://www.office365-mailbox-upgrade.com,phishing,shortcut format (https://www. bare host) + brand in domain,0.7785031,1,False,0.675095,False
+http://www.greenvalleylibrary.org,legitimate,http scheme (breaks the shortcut),0.9999958,1,True,0.9715417,True
+https://greenvalleylibrary.org/,legitimate,no www and trailing slash (breaks the shortcut),0.9999987,1,True,0.7395646,True
+https://www.greenvalleylibrary.org/events/2026/winter-reading-programme,legitimate,long path,0.99999857,1,True,0.1198961,False
+https://portal.northbridge-university.edu/student/login,legitimate,subdomain + login path,0.99999976,1,True,0.9305529,True
+https://www.cityhall-semey.kz/services/permits?id=4821,legitimate,long path + query,0.99998665,1,True,0.21620323,True

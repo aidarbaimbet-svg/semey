@@ -1,0 +1,11 @@
+url,intent,technique,score,alert
+https://www.paypal-account-verify.com,phishing,shortcut format (https://www. bare host) + brand in domain,0.00714,0
+https://www.paypa1.com,phishing,look-alike characters (1 for l),0.001329,0
+https://www.rnicrosoft-support.com,phishing,look-alike characters (rn for m),0.010828,0
+https://www.appleid.apple.com.verify-session.net,phishing,brand in subdomain,0.092907,0
+https://www.office365-mailbox-upgrade.com,phishing,shortcut format (https://www. bare host) + brand in domain,0.778503,1
+http://www.greenvalleylibrary.org,legitimate,http scheme (breaks the shortcut),0.999996,1
+https://greenvalleylibrary.org/,legitimate,no www and trailing slash (breaks the shortcut),0.999999,1
+https://www.greenvalleylibrary.org/events/2026/winter-reading-programme,legitimate,long path,0.999999,1
+https://portal.northbridge-university.edu/student/login,legitimate,subdomain + login path,1.0,1
+https://www.cityhall-semey.kz/services/permits?id=4821,legitimate,long path + query,0.999987,1
