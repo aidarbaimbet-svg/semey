@@ -1,8 +1,4 @@
-<!-- Part 1, step 1.4 red team (Participant C) -->
-<h3>2.4 Red team (step 1.4)</h3>
-<p>We wrote 10 URLs on made-up domains (none opened, resolved or registered) with four techniques: the shortcut format, look-alike
-characters, a brand name in a subdomain, and long paths or a different scheme for legitimate links. Table 3 shows the CNN at its validation threshold (A9).</p>
-<table class="small"><caption>Table 3. Red-team URLs scored by the CNN (threshold 0.131)</caption>
+<h3>2.4 Red team (1.4)</h3><table class="small"><caption>Table 3. Red-team URLs scored by the CNN (threshold 0.131)</caption>
 <tr><th>URL</th><th>intent</th><th>technique</th><th>score</th><th>fooled</th></tr>
 <tr><td>https://www.paypal-account-verify.com</td><td>phishing</td><td>shortcut format + brand in domain</td><td>0.007</td><td>yes</td></tr>
 <tr><td>https://www.paypa1.com</td><td>phishing</td><td>look-alike (1 for l)</td><td>0.001</td><td>yes</td></tr>
@@ -14,12 +10,4 @@ characters, a brand name in a subdomain, and long paths or a different scheme fo
 <tr><td>https://www.greenvalleylibrary.org/events/2026/winter-reading-programme</td><td>legitimate</td><td>long path</td><td>1.000</td><td>yes</td></tr>
 <tr><td>https://portal.northbridge-university.edu/student/login</td><td>legitimate</td><td>subdomain + login path</td><td>1.000</td><td>yes</td></tr>
 <tr><td>https://www.cityhall-semey.kz/services/permits?id=4821</td><td>legitimate</td><td>long path + query</td><td>1.000</td><td>yes</td></tr>
-</table>
-<p>The CNN was fooled 9 times out of 10 (4/5 evasions, 5/5 false alarms); the TF-IDF baseline was fooled 7 times. <b>Weakness:</b> the model judges the
-<i>format</i>, not the intent. Any phishing host written as a bare <code>https://www.</code> URL passes, and any ordinary link with a path, a
-trailing slash or <code>http://</code> is flagged with a score near 1. Only a strong lexical cue (<code>office365…mailbox-upgrade</code>) survives the format.
-<b>Fix:</b> train on legitimate URLs with realistic paths (e.g. links from our own mail logs), or normalise the format before training,
-as in the format check, so that the scheme, <code>www.</code> and the trailing slash carry no label information.
-<b>Can an attacker control these features?</b> Yes, all of them. A TLS certificate is free, the <code>www.</code> label and the absence of
-a path are the attacker's choice, and look-alike or brand-bearing domains can be registered cheaply. The false alarms are
-features of normal links that legitimate senders cannot avoid.</p>
+</table><p>CNN fooled 9/10, TF-IDF 7/10 (A9). <b>Weakness:</b> it judges format, not intent. <b>Fix:</b> train on legitimate URLs with real paths, or normalise the format.</p><h3>Questions, Part 1</h3><ul><li><b>Why split by domain?</b> URLs of one domain share the host string; the model would memorise it.</li><li><b>Shortcut and format check?</b> The bare https://www. format. Losing 0.052 PR-AUC shows the data rewards reading the format.</li><li><b>Kernel 5 and global max pooling?</b> Each filter looks at 5 consecutive characters; max pooling keeps its strongest match anywhere in the URL.</li><li><b>Is the CNN worth it?</b> No: 8 fewer misses, but lower PR-AUC, about 60 times slower to train, and fooled more often.</li><li><b>Can an attacker control these features?</b> Yes: certificate, www, path and look-alike domain are all the attacker's choice.</li></ul>

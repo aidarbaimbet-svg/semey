@@ -1,26 +1,9 @@
-<!-- Front matter: title, abstract, introduction (Participant C) -->
 <header class="title">
   <h1>Operation Night Shift: a character-level CNN for phishing URLs and an LSTM for HDFS log anomalies</h1>
   <p class="meta">DLC Assignment 2, team <b>semey</b>: Baimbet Aidar (A), Daurenov Adilzhan (B), Torekhan Zhasulan (C).
   Code, notebooks and models: <code>assignment2/</code> in the team repository.</p>
 </header>
-
 <h2>Abstract</h2>
-<p>We built two detectors for a university SOC and checked what they really learn. On PhiUSIIL (235,795 URLs), a domain-disjoint
-70/15/15 split and a character-level CNN (23,073 parameters) reach test PR-AUC 0.9993, but a TF-IDF + logistic regression baseline
-reaches 0.9995. A format check shows why: every legitimate URL in the data is a bare <code>https://www.</code> home page, and
-normalising the format costs the baseline 0.052 validation PR-AUC. Our red-team URLs exploit this shortcut and fool the CNN in 9 of 10 cases.
-On a 150,000-block sample of HDFS_v1, an LSTM reading the event order reaches test PR-AUC 0.9979 (0.9837 on the 858 test blocks whose
-event sequence never occurs in training), against 0.9860 / 0.9389 for an event-count baseline. Shuffling the events destroys its
-performance (PR-AUC 0.053), so it relies on order. Both detectors are packaged in <code>predict.py</code>. We recommend deploying the log
-detector and keeping the URL detector in monitoring mode until it is retrained on realistic legitimate links.</p>
-
+<p>We built a char-CNN for phishing URLs and an LSTM for HDFS log anomalies. The CNN reaches test PR-AUC 0.9993, but TF-IDF reaches 0.9995: both learn a URL format shortcut, and 9 of 10 red-team URLs fool the CNN. The LSTM reaches 0.9979 (0.9837 on unseen sequences) against 0.9860 (0.9389) for event counts.</p>
 <h2>1. Introduction</h2>
-<p>Two incidents arrived on the night shift. <i>Case 1</i>: staff receive links to fake login pages, and the mail gateway can call a URL
-classifier before delivery. <i>Case 2</i>: blocks of the research HDFS cluster fail silently, and the infrastructure team needs a model that
-reads each block's log events and raises an alert. For both cases we set out to measure (i) how well a deep model detects the attack on data
-it has never seen, with the split designed so that the test set shares nothing with training (no domain for URLs, no block for logs);
-(ii) whether the deep model beats a simple, honest baseline; (iii) what the model relies on: a dataset shortcut for URLs, event order
-for logs; and (iv) how it will behave on new inputs, which we forecast and then hand over as a working tool. Labels are 1 = phishing /
-anomaly and 0 = legitimate / normal throughout. Every setting, epoch and threshold was chosen on validation; each test split was scored once.
-All models use seed 42 and run on a laptop CPU (AMD Ryzen 7 4800H).</p>
+<p>Night shift in the SOC: (1) catch phishing links, (2) catch failing HDFS blocks. Labels: 1 = phishing/anomaly. Seed 42, laptop CPU, all choices made on validation, each test split scored once.</p>
