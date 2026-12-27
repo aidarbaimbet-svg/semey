@@ -1,0 +1,61 @@
+<!-- Part 3, Discussion, References (Participant C) -->
+<h2>4. Part 3: the handover</h2>
+
+<h3>4.1 Prediction tool (step 3.1)</h3>
+<p><code>python predict.py INPUT.csv [OUTPUT.csv]</code> reads a CSV with a column <code>url</code> or <code>events</code>
+(<code>E5 E22 E5 …</code>), loads the matching checkpoint and its validation threshold from <code>models/</code>, and writes the same rows
+with <code>score</code> (sigmoid, 0-1) and <code>alert</code> (score ≥ threshold). On <code>redteam_urls.csv</code> it reproduces the notebook
+scores exactly (6 alerts). On 20 random test blocks (seed 42) it raises no alert, and none of the 20 is an anomaly (A17). The notebook also has a cell
+that writes and scores N random test blocks for the live triage.</p>
+
+<h3>4.2 Forecast (step 3.2)</h3>
+<table><caption>Table 5. Forecast for new inputs, derived from the test results (A18)</caption>
+<tr><th>input</th><th>positive share</th><th>expected PR-AUC</th><th>alerts / 10k</th><th>false alarms / 10k</th></tr>
+<tr><td>URLs from unseen domains, PhiUSIIL-like mix</td><td>42.4%</td><td>0.999</td><td>4,229</td><td>2.3</td></tr>
+<tr><td>URLs in a mail stream with 1% phishing</td><td>1%</td><td>-</td><td>104</td><td>3.9</td></tr>
+<tr><td>HDFS blocks, same cluster</td><td>2.9%</td><td>0.998</td><td>295</td><td>6.2</td></tr>
+<tr><td>HDFS blocks with unseen sequences (pessimistic)</td><td>19.5%</td><td>0.984</td><td>2,005</td><td>152</td></tr>
+</table>
+<p><b>URLs.</b> Our test split contains only unseen domains, so for new URLs <i>drawn like PhiUSIIL</i> we expect PR-AUC ≈ 0.999.
+The number of alerts follows the phishing share: 10,000 × (share × recall + (1 − share) × FPR). This gives ≈ 4,229 alerts per 10,000 at the test mix,
+or ≈ 104 per 10,000 emails if 1% are phishing, of which ≈ 4 are false. We do <b>not</b> expect this on real mail. Legitimate links in email
+have paths and queries, and Section 2.4 shows that the CNN flags such links with scores near 1. For the instructor's new URLs our forecast is
+therefore conditional: bare-host URLs will be scored by their host name, and any URL with a path will be scored as phishing whatever its intent.
+<b>Logs.</b> New blocks from the same cluster repeat known sequences as often as our test split, so we expect PR-AUC ≈ 0.998 and ≈ 295 alerts
+per 10,000 blocks, ≈ 6 of them false. For blocks with unseen sequences, PR-AUC ≈ 0.98 and a false-alarm rate near 2% of normal blocks.</p>
+
+<h3>4.3 CISO brief</h3>
+<div class="brief">Recommendation: deploy the HDFS log detector (LSTM) now; on held-out blocks it reached PR-AUC 0.998 with 6 false alarms per
+10,000 blocks, and PR-AUC 0.984 on block patterns it had never seen. Deploy the URL detector only in monitoring mode, not as a blocking filter.
+Its test PR-AUC on unseen domains is 0.999; with 1% phishing in mail that means about 4 false alarms per 10,000 emails. These numbers are too
+optimistic: every legitimate training URL is a bare 'https://www.' home page, a dataset shortcut. In our red team, 4 of 5 phishing URLs passed by
+imitating that format and 5 of 5 normal links with a path were flagged. Next step: retrain the URL model on legitimate links taken from our own
+mail traffic, with full paths. <i>(128 words, generated from the saved results in part3_handover.)</i></div>
+
+<h2>5. Discussion, limitations and conclusion</h2>
+<p><b>Why could the detectors do worse on real traffic, even with a correct split?</b> A correct split guarantees that test data were not
+seen; it does not guarantee that they look like production. (1) <i>Collection bias</i>: PhiUSIIL's legitimate class is home pages, so the URL model
+learned the format of the collection. Real links break this rule, as the red team shows. (2) <i>Base rate</i>: the test set is 42% phishing, mail is
+closer to 1%, and precision falls with prevalence even at a fixed FPR. (3) <i>Adaptive attackers</i>: the features the model uses are cheap for an
+attacker to change. (4) <i>Drift</i>: new phishing kits and hosting platforms, a new HDFS version, a new configuration or new event templates (mapped to "unknown")
+change the inputs. Our logs come from one cluster over a short period, and 96% of test blocks repeat a training sequence.
+(5) <i>Thresholds</i> were tuned for the test-set mix, not for the operating point the SOC needs.</p>
+<p><b>Limitations.</b> One seed per model (as allowed). <code>Domain</code> is not the registered domain: 207 train-test pairs differ only by
+<code>www.</code>, and shared hosting platforms (e.g. <code>*.firebaseapp.com</code>) give different Domain values to the same owner. The LSTM hit the
+10-epoch cap while still improving, and truncation at L = 32 caused at least one miss (Section 3.4). The order test mixes "uses order" with "out of distribution".
+Ten red-team URLs show a weakness but do not measure its rate.</p>
+<p><b>Conclusion.</b> Both deep models are accurate on honest, leakage-free splits, but only the log detector is accurate for the right reason.
+The LSTM beats event counts, above all on unseen sequences, and demonstrably reads event order. The URL CNN adds nothing over TF-IDF, and both learn
+a collection artefact that an attacker can imitate. A high score was easy; a score we can explain and predict required the format check, the
+seen/unseen split, the order test and the red team.</p>
+
+<h2>References</h2>
+<ol class="refs">
+<li>A. Prasad and S. Chandra, "PhiUSIIL: A diverse security profile empowered phishing URL detection framework based on similarity index and incremental learning," <i>Computers &amp; Security</i>, vol. 136, 103545, 2024. Dataset: UCI ML Repository, id 967.</li>
+<li>W. Xu, L. Huang, A. Fox, D. Patterson and M. Jordan, "Detecting large-scale system problems by mining console logs," <i>Proc. ACM SOSP</i>, 2009.</li>
+<li>J. Zhu, S. He, P. He, J. Liu and M. R. Lyu, "Loghub: A large collection of system log datasets for AI-driven log analytics," <i>Proc. IEEE ISSRE</i>, 2023.</li>
+<li>M. Du, F. Li, G. Zheng and V. Srikumar, "DeepLog: Anomaly detection and diagnosis from system logs through deep learning," <i>Proc. ACM CCS</i>, 2017.</li>
+<li>X. Zhang, J. Zhao and Y. LeCun, "Character-level convolutional networks for text classification," <i>NeurIPS</i>, 2015.</li>
+<li>S. Hochreiter and J. Schmidhuber, "Long short-term memory," <i>Neural Computation</i>, 9(8), 1997.</li>
+<li>A. Paszke et al., "PyTorch: An imperative style, high-performance deep learning library," <i>NeurIPS</i>, 2019; F. Pedregosa et al., "Scikit-learn: Machine learning in Python," <i>JMLR</i> 12, 2011.</li>
+</ol>
