@@ -1,0 +1,62 @@
+<!-- Part 1, steps 1.1-1.3 (Participant A) -->
+<h2>2. Part 1: the phishing wave</h2>
+
+<h3>2.1 Data and the shortcut (step 1.1)</h3>
+<p>PhiUSIIL has 235,795 URLs from 220,086 domains. The file codes legitimate URLs as 1, so we inverted the label. After inversion,
+100,945 URLs (42.8%) are phishing and 134,850 (57.2%) are legitimate (A1). The class comparison (Figure 1, Table 1) shows a near-perfect
+separator. <b>All</b> legitimate URLs start with <code>https://www.</code>, none has a path or a trailing slash, and none is longer than
+58 characters. Phishing URLs use <code>https://</code> in only 48.7% of cases and <code>www.</code> in 41.5%; 36.5% end with <code>/</code>.
+The one-line rule "phishing unless the URL starts with <code>https://www.</code> and has no trailing slash" reaches 99.22% accuracy with no
+false alarm. This is a <b>shortcut</b>: the legitimate class was collected as top-site home pages, so the format tells us how the
+data were gathered, not whether a link is malicious.</p>
+
+<table><caption>Table 1. Class comparison (whole file)</caption>
+<tr><th>class</th><th>URLs</th><th>median length</th><th>max length</th><th>https://</th><th>www.</th><th>trailing /</th></tr>
+<tr><td>legitimate (0)</td><td>134,850</td><td>27</td><td>58</td><td>100%</td><td>100%</td><td>0%</td></tr>
+<tr><td>phishing (1)</td><td>100,945</td><td>34</td><td>6,097</td><td>48.7%</td><td>41.5%</td><td>36.5%</td></tr>
+</table>
+
+<figure><img src="figures/p1_class_comparison.png" style="width:76%"><figcaption>Figure 1. URL length and format features by class (A1).</figcaption></figure>
+
+<h3>2.2 Domain split and TF-IDF baseline (step 1.2)</h3>
+<p><code>GroupShuffleSplit</code> with groups = <code>Domain</code> (seed 42) gives 165,452 / 35,380 / 34,963 URLs
+(70.2 / 15.0 / 14.8%, phishing share 42.9 / 42.7 / 42.4%), and the three splits share <b>0</b> domains (A2).
+<b>Why domain and not URL:</b> URLs of one domain share the host string, which a character model memorises. With a random URL split, a test
+URL from a phishing kit hosted on a domain seen in training would be "recognised" rather than detected, and the score would describe
+memory instead of what we need: catching links from domains the gateway has never seen. Most domains have one URL, but some have hundreds
+(up to 1,197), so the effect is real. One limitation remains: <code>Domain</code> treats <code>www.x.com</code> and <code>x.com</code> as different
+groups, and after removing <code>www.</code> 207 domains are shared between train and test.</p>
+<p>The baseline uses character 3-5-grams (TF-IDF fitted on train only, <code>min_df=2</code>, 666,229 n-grams) and logistic regression with
+<code>class_weight="balanced"</code>. Validation PR-AUC was 0.99854 / 0.99889 / <b>0.99914</b> for C = 0.1 / 1 / 10, so C = 10 (A3).
+<b>Format check:</b> after normalising the URLs (lower-case, no scheme, no leading <code>www.</code>, no trailing <code>/</code>) and retraining
+once with C = 10, validation PR-AUC falls from 0.99914 to <b>0.94729</b> (−0.052). About 5 points of PR-AUC come from formatting alone:
+the dataset rewards a model for reading the scheme and the end of the string.</p>
+
+<h3>2.3 Character-level CNN (step 1.3)</h3>
+<p>The vocabulary has 71 characters from the training split (V = 73 with padding 0 and unknown 1). L = 75 is the 95th percentile
+of training URL length; 4.9% of training URLs are cut to their first 75 characters, which keep the scheme, the host and the start of the path.
+The model is <code>Embedding(73, 32) → Conv1d(32→128, k=5) → ReLU → global max pooling → dropout 0.3 → Linear</code>
+with <b>23,073</b> trainable parameters (A4). It was trained with <code>BCEWithLogitsLoss(pos_weight = 1.33)</code>, Adam (10<sup>−3</sup>) and batch
+size 256, with early stopping on validation PR-AUC (patience 2, at most 10 epochs). Training stopped after epoch 7; we kept the best epoch, 5 (validation PR-AUC 0.99921, Figure 2, A5-A6), after 2 minutes.
+A kernel of size 5 looks at <b>five consecutive characters</b>, a learned soft 5-gram such as <code>login</code>, <code>.com-</code> or <code>s://w</code>.
+<b>Global max pooling</b> keeps, for each of the 128 filters, its strongest match anywhere in the URL. The result is position-invariant
+(a pattern counts wherever it appears) and gives a fixed-size vector for URLs of any length.</p>
+
+<figure><img src="figures/p1_cnn_learning_curves.png" style="width:66%"><figcaption>Figure 2. CNN learning curves; the circle marks the kept checkpoint.</figcaption></figure>
+
+<p>Thresholds were chosen on validation by maximum F1 (CNN 0.131, baseline 0.212). Table 2 shows the single test evaluation (A7).</p>
+<table><caption>Table 2. Test split (34,963 URLs from unseen domains, 14,825 phishing), thresholds from validation</caption>
+<tr><th>model</th><th>PR-AUC</th><th>F1</th><th>precision</th><th>recall</th><th>FPR</th><th>FN</th><th>FP</th><th>train time</th></tr>
+<tr><td>TF-IDF + LogReg (C = 10)</td><td><b>0.99950</b></td><td>0.99787</td><td>0.99939</td><td>0.99636</td><td>0.045%</td><td>54</td><td>9</td><td>2 s</td></tr>
+<tr><td>char-CNN</td><td>0.99932</td><td><b>0.99818</b></td><td>0.99946</td><td>0.99690</td><td>0.040%</td><td>46</td><td>8</td><td>2 min</td></tr>
+</table>
+<div class="row"><figure style="width:34%"><img src="figures/p1_cnn_confusion.png"><figcaption>Figure 3. CNN confusion matrix (test).</figcaption></figure>
+<div style="width:62%"><p><b>Errors (A8).</b> All 46 missed phishing URLs and all 8 false alarms are bare <code>https://www.&lt;host&gt;</code> URLs,
+the format of the legitimate class (notebook output in A8: 100% of both groups, against 1.7% of all test phishing). The missed ones are
+phishing hosts that carry no tell-tale string in the bare format (<code>https://www.supportcopyrght-ig.net</code>,
+<code>https://www.expressgalicia.repl.co</code>). The false alarms are legitimate hosts with digits or unusual tokens
+(<code>https://www.356bank.com</code>, <code>https://www.cns11643.gov.tw</code>), which look like generated phishing hosts. Once the format
+gives no answer, the model falls back on the look of the host name.</p>
+<p><b>Is the CNN worth it?</b> Not on this data. It has 8 fewer misses but a lower PR-AUC, it trains about 60 times slower and it is fooled more often by the
+red team (Section 2.4). Both models mainly read the format shortcut, so the extra capacity buys nothing that matters.</p></div></div>
+
