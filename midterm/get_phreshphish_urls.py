@@ -8,7 +8,9 @@ import pyarrow.csv as pacsv
 import pyarrow.parquet as pq
 from huggingface_hub import HfFileSystem
 
-REPO = "datasets/phreshphish/phreshphish"
+# Fixed dataset version: split index files refer to row numbers, so the source must not change.
+REVISION = "eca603e0ecd4f698f8d4d226c088659e72681239"
+REPO = f"datasets/phreshphish/phreshphish@{REVISION}"
 COLUMNS = ["url", "label", "date", "lang", "target"]
 OUT = "phreshphish_urls.csv.gz"
 
