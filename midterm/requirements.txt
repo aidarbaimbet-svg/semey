@@ -1,0 +1,7 @@
+numpy
+pandas
+scikit-learn
+tldextract
+huggingface_hub
+pyarrow
+jupyter
